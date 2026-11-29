@@ -1,0 +1,25 @@
+# Kinomanyak starter specification
+
+Target levels are Common and Legendary. This initial specification covers the public contract and the first dialogue behaviors. The full assignment is in the Desktop handout, `Инструкция для студентов.pdf`.
+
+## Public contract
+
+- **C1** When another module imports `kino`, the module shall expose `pick(client, model, query, films)` silently, without prompting, loading a catalog, creating a client, or contacting a model.
+- **C2** When the user runs `uv run kino.py "запрос"`, the finished CLI shall pass the configured client, model, query and catalog to `pick`.
+- **C3** When asked for recommendations, `pick` shall use the supplied client, model and catalog. It shall send the complete catalog as Unicode JSON inside `<каталог>` and the query inside `<запрос>`, identify both as data, and include one example answer. It shall use `client.chat.completions.parse` with a Pydantic response containing `status`, `reason` and `picks` (each with `film_id` and `why`).
+- **C4** When a selection succeeds, `pick` shall print one to three distinct films, using the supplied catalog for title, year, minutes and description and the model for the reason. It shall return `("ok", ids)` with the IDs it actually showed.
+- **C5** If a response contains an unknown ID or fails schema validation, `pick` shall return `("invalid", [])` and show no films. If the model reports no match, refuses, or truncates its response, or if the connection or API fails, it shall return an empty ID list with the corresponding outcome (`no_match`, `refusal`, `length`, `no_connection` or `error_<code>`).
+- **C6** When a model call finishes, the program shall append its supplied model name, request data and outcome to `calls.jsonl`, with rejected IDs for invalid choices when available.
+
+## Legendary dialogue
+
+- **L1** When a request is ambiguous, the bot shall ask one clarifying question and return the outcome `clarify` with an empty ID list.
+- **L2** When the user asks for more in the same conversation, the bot shall omit films already shown.
+- **L3** When the user excludes a film, the bot shall respect that exclusion through the end of that conversation.
+
+## Development plan
+
+1. Review C4–C5. Write and commit failing offline tests using a fake client for an unknown ID, a repeated ID and a no-match response. Then implement the smallest behavior that passes each test.
+2. Expand the specification and tests before each remaining Common feature. Assemble a sourced 40–60 film catalog with at least five Kazakhstani films. Build the 15-query suite, student evaluation scripts, real call log and README evidence, including the ten-film memory experiment.
+3. Add a pre-commit hook and GitHub Actions running offline pytest. Test dialogue sequences before implementing the Telegram bot. Verify the free local path with Ollama and qwen3.5:4b using reasoning_effort="none".
+4. For Legendary reliability, prepare the Rare evaluation set of at least 30 queries with expectations. Run it five times on one model. Report the single-run and all-five success rates, local model quality and a phone demo of up to two minutes in the README.
