@@ -2,8 +2,7 @@
 import argparse
 import json
 from collections import Counter
-from pathlib import Path
-from kino import ROOT, catalog, configure, pick
+from kino import ROOT, catalog, configure, pick, journal_path
 
 
 def passed(outcome, ids, expect):
@@ -20,7 +19,7 @@ def evaluate(client, model, films, cases, runs):
         counts = Counter()
         scores = []
         rejected = violations = 0
-        log = Path("calls.jsonl")
+        log = journal_path()
         start = log.stat().st_size if log.exists() else 0
         for n, case in enumerate(cases, 1):
             outcome, ids = pick(client, model, case["query"], films)
@@ -33,6 +32,7 @@ def evaluate(client, model, films, cases, runs):
             stream.seek(start)
             rows = [json.loads(line) for line in stream]
         rejected = sum(len(row["rejected"]) for row in rows)
+        violations += sum(len(r.get("violations", [])) for r in rows)
         print(f"Прогон {run+1}: ok={counts['ok']} no_match={counts['no_match']} "
               f"invalid={counts['invalid']} чужих id={rejected} запретов нарушено={violations} "
               f"пройдено={sum(scores)}/{len(cases)} ({sum(scores)/len(cases):.1%}) "

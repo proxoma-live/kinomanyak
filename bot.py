@@ -70,6 +70,7 @@ def handle(update, bot, client, model, films, send):
 
 def main():
     client, model = configure()
+    os.environ.setdefault("KINO_LOG", ".telegram.jsonl")
     token = os.getenv("TELEGRAM_BOT_TOKEN")
     if not token:
         raise SystemExit("Задайте TELEGRAM_BOT_TOKEN в .env")

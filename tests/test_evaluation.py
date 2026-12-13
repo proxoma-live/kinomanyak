@@ -16,7 +16,7 @@ def test_benchmark_and_summary(films, journal, capsys):
     summarize(journal())
     summary = capsys.readouterr().out
     assert "80" in summary and "20" in summary and "invalid" in summary
-    assert len(journal()) == 4
+    assert len(journal()) == 8
 
 
 def test_suite():

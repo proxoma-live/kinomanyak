@@ -29,4 +29,4 @@ def test_exhaustion_and_telegram(films, journal):
     handle(update, bot, client, "m", films[:1], lambda *args: sent.append(args))
     assert sent[0][0] == 42 and "Рэкетир" in sent[0][1]
     assert "закончились" in bot.reply(client, "m", films[:1], (42, 1), "еще")
-    assert len(client.calls) == 1
+    assert len(client.calls) == 2

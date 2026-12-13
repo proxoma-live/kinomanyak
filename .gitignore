@@ -18,3 +18,7 @@ wheels/
 
 # Local handoff separate from the source tree
 /submission/
+
+# Local telemetry
+.telegram.jsonl
+.bench/
