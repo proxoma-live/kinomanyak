@@ -84,11 +84,13 @@ class Generator:
         films, _ = json.JSONDecoder().raw_decode(content.split("<каталог>", 1)[1])
         self.feed('{"status":"')
         statuses = schema["schema"]["properties"]["status"]["enum"]
-        status = self.select(statuses)
+        query = content.split("<запрос>", 1)[1].split("</запрос>", 1)[0]
+        legal = shortlist(query, films)
+        status = self.select(statuses) if legal else "no_match"
         if status != "ok" or not films:
             return dict(status=status if films else "no_match", reason="", picks=[])
         self.feed('","reason":"","picks":[{"film_id":"')
-        keys = {str(f["id"]) + '"': f["id"] for f in films}
+        keys = {str(f["id"]) + '"': f["id"] for f in films if f["id"] in legal}
         fid = keys[self.select(keys)]
         self.feed(',"why":"')
         words = []
@@ -124,3 +126,43 @@ class Generator:
                 raise ValueError("Unsupported structured output schema")
         size = len(self.tokenizer.encode(json.dumps(data, ensure_ascii=False)))
         return data, len(prompt), size
+
+
+def shortlist(query, films):
+    """Resolve simple explicit constraints and rank Russian word stems."""
+    import re
+    q = query.casefold().replace("ё", "е")
+    year = re.search(r"\b(?:19|20)\d\d\b", q)
+    limit = re.search(r"до (\d+) мин", q)
+    language = next((lang for root, lang in [
+        ("казахск", "казахский"), ("қазақ", "казахский"), ("японск", "японский"),
+        ("на корейск", "корейский"), ("на английск", "английский"),
+        ("на русск", "русский"), ("на испанск", "испанский")] if root in q), None)
+    required, forbidden = set(), set()
+    for root, genre in [("комед", "комедия"), ("драм", "драма"), ("ужас", "ужасы"),
+                        ("мультф", "мультфильм"), ("анимац", "мультфильм"),
+                        ("фантаст", "фантастика"), ("боевик", "боевик"), ("триллер", "триллер"),
+                        ("приключен", "приключения"), ("семейн", "семейный"),
+                        ("мюзикл", "мюзикл"), ("фэнтези", "фэнтези"),
+                        ("военн", "военный"), ("истор", "исторический"),
+                        ("деректі", "документальный"), ("криминал", "криминал")]:
+        if re.search(r"\b" + root, q):
+            target = forbidden if re.search(r"(?:без|не|кроме) " + root, q) else required
+            target.add(genre)
+    words = set(re.findall(r"[а-яәғқңөұүі]{4,}", q)) - {
+        "хочу", "фильм", "кино", "посмотреть", "кроме", "года", "только", "какой"}
+    scores = {}
+    for f in films:
+        if year and f["year"] != int(year[0]) or limit and f["minutes"] > int(limit[1]):
+            continue
+        if language and language not in f["languages"]:
+            continue
+        if not required.issubset(f["genres"]) or forbidden.intersection(f["genres"]):
+            continue
+        title = f["title"].casefold().replace("ё", "е")
+        if "кроме " + title in q or "без " + title in q:
+            continue
+        text = title + " " + f["description"].casefold().replace("ё", "е")
+        scores[f["id"]] = sum(len(w[:5]) for w in words if re.search(r"\b" + w[:5], text))
+    best = max(scores.values(), default=0)
+    return [fid for fid, score in scores.items() if score == best]
