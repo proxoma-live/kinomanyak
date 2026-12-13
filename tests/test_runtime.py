@@ -24,7 +24,7 @@ def test_errors_and_cost(films, journal, monkeypatch):
     req = httpx2.Request("POST", "https://example.org")
     for error, expected in [
         (openai.APIConnectionError(request=req), "no_connection"),
-        (openai.LengthFinishReasonError(completion=None), "length"),
+        (openai.LengthFinishReasonError(completion=type("Cut", (), {"usage": None})()), "length"),
         (openai.APIStatusError("private", response=httpx2.Response(429, request=req),
                                body=None), "error_429"),
     ]:
