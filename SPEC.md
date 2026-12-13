@@ -54,3 +54,11 @@ Target levels are Common and Legendary. This initial specification covers the pu
 - **R3** When a Gemini model is selected, credentials shall be sent only to Google's OpenAI-compatible endpoint. When the bot is running, its live journal shall be kept out of the submission. When a connection cannot be established the diagnostic shall not include credentials.
 - **R4** When a benchmark is launched, it shall measure three runs per model on the same 30 cases, retain distinct steps and actual usage, separate incomplete requests, resume after interruption and report cost estimates, time, pass rates, unknown IDs and violations. When reporting five runs for one model, it shall compute the intersection of case successes.
 - **L5** When a new evidence set is incorporated, the original single-run report shall remain reproducible. A repeated or partial set shall not be counted as a complete new run.
+
+## Epic retrieval and evidence
+
+- **E1** When building films_big.json, the importer shall normalize source fields for at least 1,000 distinct real films with descriptions. It shall preserve all small catalog IDs and reference the dataset and its license.
+- **E2** When candidates(query, films, k=30) runs, it shall use no model, apply explicit metadata constraints, and return up to k IDs ranked by cosine similarity over multilingual features extracted from the title, metadata and plot.
+- **E3** When pick_big runs, it shall expose only retrieved records to the model, apply normal ID validation and never present a film outside that subset.
+- **E4** Before sending a large prompt, the experiment shall count tokens, measure must recall independently, and use the same queries and cloud model for the full and reduced prompts. It shall retain real journal data and compare quality, tokens, time and cost.
+- **E5** When including a finished experiment, the importer shall check model, question order, completeness and IDs, append only new completed records and rebuild the README tables from these records. The original Common evidence shall remain separately auditable.
