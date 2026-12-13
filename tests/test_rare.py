@@ -119,7 +119,7 @@ def test_cloud2_pricing_empty_catalog_hint_and_evidence(films, journal, tmp_path
     import benchmark
     import evidence
 
-    assert kino.cost("gemini-3.5-flash-lite", {"prompt_tokens": 1000, "completion_tokens": 100}) is None
+    assert kino.cost("gemini-3.5-flash-lite", {"prompt_tokens": 1000, "completion_tokens": 100}) == pytest.approx(0.00055)
     assert "[]" in kino.SYSTEM and "no_match" in kino.SYSTEM
     assert benchmark.CLOUD2 == "gemini-3.5-flash-lite"
 
@@ -144,4 +144,4 @@ def test_cloud2_pricing_empty_catalog_hint_and_evidence(films, journal, tmp_path
     monkeypatch.setattr(evidence, "catalog", lambda: films)
     evidence.main()
     readme = (tmp_path / "README.md").read_text(encoding="utf-8")
-    assert "gemini-3.5-flash-lite" in readme and "3/3" in readme and "неизвестна" in readme and "| None |" not in readme
+    assert "gemini-3.5-flash-lite" in readme and "3/3" in readme and "0.000111" in readme and "| None |" not in readme
