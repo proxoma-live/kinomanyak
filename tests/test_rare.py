@@ -62,7 +62,6 @@ def test_benchmark(films, journal, tmp_path):
     assert "test-only" not in log.read_text()
 
 
-@pytest.mark.xfail(strict=True, reason="TDD red phase: raw JSON prompts not yet added")
 def test_json_format_instructions(films, journal):
     client = Fake(answer("kz-04"))
     assert kino.pick(client, "m", "кино", films) == ("ok", ["kz-04"])
@@ -74,7 +73,6 @@ def test_json_format_instructions(films, journal):
     assert "JSON" in choice_sys and "markdown" in choice_sys.lower()
 
 
-@pytest.mark.xfail(strict=True, reason="TDD red phase: 5-run benchmark and evidence slice not yet added")
 def test_benchmark_five_runs_and_evidence(films, journal, tmp_path, monkeypatch):
     import sys
     import benchmark
@@ -100,6 +98,7 @@ def test_benchmark_five_runs_and_evidence(films, journal, tmp_path, monkeypatch)
     monkeypatch.setattr(benchmark, "ROOT", tmp_path)
     monkeypatch.setattr(benchmark, "configure", lambda _m: (client, benchmark.CLOUD))
     monkeypatch.setattr(benchmark, "catalog", lambda: films)
+    monkeypatch.setattr(benchmark.time, "sleep", lambda _s: None)
     monkeypatch.setattr(sys, "argv", ["benchmark.py", "cloud", "--runs", "5"])
     benchmark.main()
 

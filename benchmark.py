@@ -108,18 +108,23 @@ def report(log, cases):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", choices=["cloud", "ollama", "report"])
+    parser.add_argument("--runs", type=int, default=3)
     args = parser.parse_args()
+    if args.runs < 1:
+        parser.error("--runs must be positive")
     cases = json.loads((ROOT / "queries.json").read_text(encoding="utf-8"))
     models = {"cloud": CLOUD, "ollama": DEFAULT}
     if args.target in models:
         client, model = configure(models[args.target])
         os.environ["KINO_MODE"] = "rare"
-        measure(client, model, catalog(), cases, 3, ROOT/".bench"/f"{args.target}.jsonl",
+        measure(client, model, catalog(), cases, args.runs, ROOT/".bench"/f"{args.target}.jsonl",
                 pause=10 if args.target == "cloud" else 0)
     for name in models:
         path = ROOT/".bench"/f"{name}.jsonl"
-        if path.exists() and sum(r["step"] == "choice" for r in read(path)) == 3*len(cases):
-            print(json.dumps(report(path, cases), ensure_ascii=False, indent=2))
+        if path.exists():
+            count = sum(r["step"] == "choice" for r in read(path))
+            if count > 0 and count % len(cases) == 0:
+                print(json.dumps(report(path, cases), ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

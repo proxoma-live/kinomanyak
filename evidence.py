@@ -50,21 +50,29 @@ def main():
              "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
     extra = []
     for name, mode, model, runs, films in [
-        ("reliability","common",LOCAL,5,small), ("cloud","rare",CLOUD,3,small),
+        ("reliability","common",LOCAL,5,small), ("cloud","rare",CLOUD,5,small),
         ("ollama","rare",DEFAULT,3,small), ("top30","top30",CLOUD,1,big), ("full","full",CLOUD,1,big)]:
         path = folder/f"{name}.jsonl"
         if not path.exists():
             continue
-        if sum(r["step"] == "choice" for r in read(path)) < runs*len(cases):
+        choices_count = sum(r["step"] == "choice" for r in read(path))
+        expected_runs = 3 if name == "cloud" and choices_count == 3 * len(cases) else runs
+        if choices_count < expected_runs * len(cases):
             print(f"{name}: прогон ещё не завершён")
             continue
-        verified = collect(path, cases, films, model, runs, mode)
+        verified = collect(path, cases, films, model, expected_runs, mode)
         rows = [row for row in rows if row.get("experiment") != name]
         rows.extend(dict(r, experiment=name) for r in verified)
     for name in dict.fromkeys(row["experiment"] for row in rows if "experiment" in row):
         group = [r for r in rows if r.get("experiment") == name]
         folder.mkdir(exist_ok=True)
         path = folder/"summary.jsonl"
+        if name == "cloud" and sum(r["step"] == "choice" for r in group) == 5 * len(cases):
+            rare_slice = [row for batch in list(batches(group, cases))[:3 * len(cases)] for row in batch]
+            path.write_text("".join(json.dumps(r, ensure_ascii=False)+"\n" for r in rare_slice), encoding="utf-8")
+            rare_stats = report(path, cases)
+            lines.append(("| cloud (3x Rare) | {model} | {runs} | {passed}/{n} | {unknown} | {violations} "
+                          "| {input} / {output} | {seconds} | {usd} |").format(**rare_stats))
         path.write_text("".join(json.dumps(r, ensure_ascii=False)+"\n" for r in group), encoding="utf-8")
         stats = report(path, cases)
         lines.append(("| " + name + " | {model} | {runs} | {passed}/{n} | {unknown} | {violations} "
@@ -72,8 +80,7 @@ def main():
         if stats["runs"] == 5:
             n = len(cases)
             extra.append(f"В первом прогоне пройдено {stats['first']}/{n} ({stats['first']/n:.1%}). "
-                         f"Во всех пяти — {stats['all']}/{n} ({stats['all']/n:.1%}). "
-                         "Жадное декодирование ограничивает вариативность результатов.")
+                         f"Во всех пяти — {stats['all']}/{n} ({stats['all']/n:.1%}).")
     if not any("experiment" in r for r in rows):
         raise SystemExit("Нет полных измерений для импорта.")
     if (folder/"tokens.json").exists():
