@@ -52,3 +52,17 @@ def test_recall_and_evidence(films, journal, tmp_path):
         collect(path, cases, films, "m", 3, "rare")
     with pytest.raises(ValueError):
         collect(path, cases, films[2:], "m", 1, "rare")
+
+
+def test_reuse_without_stale_vectors(films, journal):
+    from retrieval import document_vector
+    document_vector.cache_clear()
+    client = Fake(answer("kz-02"), answer("kz-02"))
+    kino.pick_big(client, "m", "про чабана", films)
+    before = document_vector.cache_info()
+    films[1]["description"] = "A new story about a musician."
+    kino.pick_big(client, "m", "про музыку", films)
+    after = document_vector.cache_info()
+    assert after.hits - before.hits == len(films)-1
+    assert after.misses - before.misses == 1
+    assert len(client.calls) == 2
