@@ -112,3 +112,38 @@ def test_benchmark_five_runs_and_evidence(films, journal, tmp_path, monkeypatch)
     evidence.main()
     readme = (tmp_path / "README.md").read_text(encoding="utf-8")
     assert "6/6" in readme and "9/10" in readme and "1/2 (50.0%)" in readme
+
+
+@pytest.mark.xfail(strict=True, reason="TDD red phase: cloud2 pricing, empty-catalog hint, and cloud2 evidence not yet added")
+def test_cloud2_pricing_empty_catalog_hint_and_evidence(films, journal, tmp_path, monkeypatch):
+    import sys
+    import benchmark
+    import evidence
+
+    assert kino.cost("gemini-2.5-flash-lite", {"prompt_tokens": 1_000_000, "completion_tokens": 1_000_000}) == pytest.approx(0.50)
+    assert kino.cost("gemini-2.5-flash-lite", {"prompt_tokens": 100}) is None
+    assert "[]" in kino.SYSTEM and "no_match" in kino.SYSTEM
+    assert benchmark.CLOUD2 == "gemini-2.5-flash-lite"
+
+    cases = [{"query": "комедия", "expect": {"must": ["kz-04"]}}]
+    client = Fake(answer("kz-04"), answer("kz-04"), answer("kz-04"))
+    bench_dir = tmp_path / ".bench"
+    bench_dir.mkdir()
+    (tmp_path / "queries.json").write_text(json.dumps(cases, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "films.json").write_text(json.dumps(films, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "films_big.json").write_text(json.dumps(films, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "calls.jsonl").write_text("", encoding="utf-8")
+    (tmp_path / "README.md").write_text("# Test\n", encoding="utf-8")
+
+    monkeypatch.setattr(benchmark, "ROOT", tmp_path)
+    monkeypatch.setattr(benchmark, "configure", lambda _m: (client, benchmark.CLOUD2))
+    monkeypatch.setattr(benchmark, "catalog", lambda: films)
+    monkeypatch.setattr(benchmark.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(sys, "argv", ["benchmark.py", "cloud2"])
+    benchmark.main()
+
+    monkeypatch.setattr(evidence, "ROOT", tmp_path)
+    monkeypatch.setattr(evidence, "catalog", lambda: films)
+    evidence.main()
+    readme = (tmp_path / "README.md").read_text(encoding="utf-8")
+    assert "gemini-2.5-flash-lite" in readme and "3/3" in readme
