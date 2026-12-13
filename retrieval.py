@@ -105,6 +105,12 @@ def vector(text):
                    if w not in STOP and len(w) >= 2)
 
 
+@lru_cache(maxsize=2048)
+def document_vector(text):
+    # Content is the cache key, so editing a film cannot reuse stale terms.
+    return vector(text)
+
+
 def restrict(query, films):
     q = normalize(query)
     year = re.search(r"\b(?:19|20)\d{2}\b", q)
@@ -137,19 +143,25 @@ def candidates(query, films, k=30):
     if k <= 0:
         return []
     pool = list(restrict(query, films))
-    docs = [vector(" ".join([f["title"], f["description"], str(f["year"]),
+    docs = [document_vector(" ".join([f["title"], f["description"], str(f["year"]),
                              *f["genres"], *f["countries"], *f["languages"]])) for f in pool]
     df = Counter(w for doc in docs for w in doc)
-    def weight(doc):
-        return {w:(1 + math.log(tf)) * (1 + math.log((len(pool)+1)/(df[w]+1)))
-                for w, tf in doc.items()}
-    def norm(v):
-        return math.sqrt(sum(x*x for x in v.values())) or 1
-    q = weight(vector(query))
-    length = norm(q)
+    idf = {word: 1 + math.log((len(pool)+1)/(count+1)) for word, count in df.items()}
+    query_terms = vector(query)
+    query_weights = {w: (1+math.log(tf)) * idf[w] for w, tf in query_terms.items() if w in idf}
+
     def score(index):
-        v = weight(docs[index])
-        return sum(val*v.get(w, 0) for w, val in q.items())/(length*norm(v))
+        doc = docs[index]
+        # Query length is the same for every item and cancels in ranking.
+        if query_weights.keys().isdisjoint(doc):
+            return 0
+        squared = dot = 0
+        for term, tf in doc.items():
+            value = idf[term] if tf == 1 else (1+math.log(tf))*idf[term]
+            squared += value*value
+            dot += value*query_weights.get(term, 0)
+        return dot / math.sqrt(squared)
+
     # Equal scores must not favour films that were in the small catalog.
     def order(index):
         digest = hashlib.sha256(str(pool[index]["id"]).encode()).digest()
