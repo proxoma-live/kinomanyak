@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Literal
 
 import openai
+from retrieval import candidates
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field, ValidationError
 
@@ -203,6 +204,12 @@ def choose(client, model, query, films, filters=None):
                "refusal": "Модель отказалась отвечать.",
                "no_connection": "Нет связи с моделью."}.get(outcome, f"Ошибка API: {outcome}"))
     return outcome, row["ids"]
+
+
+def pick_big(client, model, query, films):
+    index = {f["id"]: f for f in films}
+    selected = [index[key] for key in candidates(query, films)]
+    return choose(client, model, query, selected)
 
 
 def main(argv=None, *, client=None, model=None):

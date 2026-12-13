@@ -23,7 +23,7 @@ def summarize(rows):
 
 def audit(rows, cases):
     from check import passed
-    choices = [r for r in rows if r["step"] == "choice"]
+    choices = [r for r in rows if r["step"] == "choice" and "experiment" not in r]
     if [r["request"]["query"] for r in choices] != [c["query"] for c in cases]:
         raise ValueError("Нужен один полный прогон в порядке queries.json")
     if len({r["model"] for r in choices}) != 1:
