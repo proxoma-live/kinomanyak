@@ -23,3 +23,9 @@ Target levels are Common and Legendary. This initial specification covers the pu
 2. Expand the specification and tests before each remaining Common feature. Assemble a sourced 40–60 film catalog with at least five Kazakhstani films. Build the 15-query suite, student evaluation scripts, real call log and README evidence, including the ten-film memory experiment.
 3. Add a pre-commit hook and GitHub Actions running offline pytest. Test dialogue sequences before implementing the Telegram bot. Verify the free local path with Ollama and qwen3.5:4b using reasoning_effort="none".
 4. For Legendary reliability, prepare the Rare evaluation set of at least 30 queries with expectations. Run it five times on one model. Report the single-run and all-five success rates, local model quality and a phone demo of up to two minutes in the README.
+
+## Acceptance criteria
+
+- **C4a** When IDs repeat, pick shall keep the first reason for each ID in order and show at most three unique results.
+- **C5a** If any ID (even after position three) is foreign, or an ok list is empty, pick shall reject the entire answer before printing it. When status is no_match, it shall display a fixed message without model-supplied titles.
+- **C6a** When a choice completes, the journal shall contain the query, candidate IDs, elapsed seconds, usage when available, shown IDs and rejected IDs, without credentials.
