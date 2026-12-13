@@ -68,7 +68,7 @@ def catalog():
 def cost(model, usage):
     rates = {
         "gemini-3.1-flash-lite": (0.25, 1.50),
-        "gemini-2.5-flash-lite": (0.10, 0.40),
+        "gemini-3-flash-preview": (0.50, 3.00),
     }
     if model in rates:
         if len(usage) < 2:
