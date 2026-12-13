@@ -11,7 +11,7 @@ from check import passed
 from kino import ROOT, DEFAULT, catalog, configure, pick
 
 CLOUD = "gemini-3.1-flash-lite"
-CLOUD2 = "gemini-3-flash-preview"
+CLOUD2 = "gemini-3.5-flash-lite"
 
 
 @contextmanager

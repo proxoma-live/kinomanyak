@@ -72,10 +72,14 @@ def main():
             rare_slice = [row for batch in list(batches(group, cases))[:3 * len(cases)] for row in batch]
             path.write_text("".join(json.dumps(r, ensure_ascii=False)+"\n" for r in rare_slice), encoding="utf-8")
             rare_stats = report(path, cases)
+            if rare_stats["usd"] is None:
+                rare_stats["usd"] = "неизвестна"
             lines.append(("| cloud (3x Rare) | {model} | {runs} | {passed}/{n} | {unknown} | {violations} "
                           "| {input} / {output} | {seconds} | {usd} |").format(**rare_stats))
         path.write_text("".join(json.dumps(r, ensure_ascii=False)+"\n" for r in group), encoding="utf-8")
         stats = report(path, cases)
+        if stats["usd"] is None:
+            stats["usd"] = "неизвестна"
         lines.append(("| " + name + " | {model} | {runs} | {passed}/{n} | {unknown} | {violations} "
                       "| {input} / {output} | {seconds} | {usd} |").format(**stats))
         if stats["runs"] == 5:
