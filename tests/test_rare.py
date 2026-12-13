@@ -114,15 +114,16 @@ def test_benchmark_five_runs_and_evidence(films, journal, tmp_path, monkeypatch)
     assert "6/6" in readme and "9/10" in readme and "1/2 (50.0%)" in readme
 
 
+@pytest.mark.xfail(strict=True, reason="TDD red phase: cloud2 switched to gemini-3-flash-preview")
 def test_cloud2_pricing_empty_catalog_hint_and_evidence(films, journal, tmp_path, monkeypatch):
     import sys
     import benchmark
     import evidence
 
-    assert kino.cost("gemini-2.5-flash-lite", {"prompt_tokens": 1_000_000, "completion_tokens": 1_000_000}) == pytest.approx(0.50)
-    assert kino.cost("gemini-2.5-flash-lite", {"prompt_tokens": 100}) is None
+    assert kino.cost("gemini-3-flash-preview", {"prompt_tokens": 1_000_000, "completion_tokens": 1_000_000}) == pytest.approx(3.50)
+    assert kino.cost("gemini-3-flash-preview", {"prompt_tokens": 100}) is None
     assert "[]" in kino.SYSTEM and "no_match" in kino.SYSTEM
-    assert benchmark.CLOUD2 == "gemini-2.5-flash-lite"
+    assert benchmark.CLOUD2 == "gemini-3-flash-preview"
 
     cases = [{"query": "комедия", "expect": {"must": ["kz-04"]}}]
     client = Fake(answer("kz-04"), answer("kz-04"), answer("kz-04"))
@@ -145,4 +146,4 @@ def test_cloud2_pricing_empty_catalog_hint_and_evidence(films, journal, tmp_path
     monkeypatch.setattr(evidence, "catalog", lambda: films)
     evidence.main()
     readme = (tmp_path / "README.md").read_text(encoding="utf-8")
-    assert "gemini-2.5-flash-lite" in readme and "3/3" in readme
+    assert "gemini-3-flash-preview" in readme and "3/3" in readme
