@@ -34,3 +34,12 @@ Target levels are Common and Legendary. This initial specification covers the pu
 - **C8** When the memory experiment runs, it shall ask for year and runtime by title only for ten distinct films, compare both fields in code and keep each prediction in the log.
 - **C9** When using the optional offline Transformers backend, the program shall use the same SDK parse interface, constrain structured fields with model logits and report measured token counts. It shall never read query expectations or use catalog facts for the memory prompt.
 - **C10** When loading the catalog, the CLI shall read 40–60 sourced records with unique string IDs, including at least five from Kazakhstan, and keep Russian descriptions.
+
+## Evaluation and delivery
+
+- **C11** When check.py runs, it shall evaluate 30 different Russian and Kazakh queries with explicit expectations. It shall require the expected outcome, at least one must ID when supplied and zero forbidden IDs, and report counts, rejections, elapsed time and success rates. When repeated, it shall report first-run and all-runs success over the same questions.
+- **C12** When show.py reads a journal, it shall group real calls by model and step, distinguish memory attempts from recommendations and total usage, time, rejected IDs and known charges.
+- **L1a** When status is clarify, pick shall print a single question and no films. When the user answers, the conversation shall combine the answer with the pending request.
+- **L2a** When the user requests more, the conversation shall reuse the last criteria, excluding all previously shown IDs. If no candidates remain it shall say so without another model call.
+- **L3a** When a user says they have seen a title it shall be removed for that conversation. When /start or /reset arrives, that user's state in the chat shall reset. Telegram shall isolate users, use an environment token, and send the same text as the dialogue function.
+- **L4** When checking a commit, pre-commit and GitHub Actions shall run offline tests using the lockfile. The red specification commits precede installation of the hook.
