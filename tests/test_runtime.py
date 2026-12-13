@@ -59,3 +59,13 @@ def test_local_backend_through_sdk(journal):
     assert r.choices[0].message.parsed.year == 2000
     assert seen[0][1]["name"] == "Facts"
     assert r.usage.total_tokens == 42
+
+
+def test_local_constraints(films, journal):
+    from local_backend import shortlist
+    assert shortlist("фильм 2047 года", films) == []
+    assert shortlist("на казахском до 100 минут", films) == ["kz-04"]
+    assert shortlist("найди фильм про чабана", films) == ["kz-02"]
+    assert "kz-04" not in shortlist("без комедий", films)
+    client = Fake(answer("kz-05"))
+    assert kino.pick(client, "m", "драма", films)[1] == ["kz-05"]
