@@ -29,3 +29,8 @@ Target levels are Common and Legendary. This initial specification covers the pu
 - **C4a** When IDs repeat, pick shall keep the first reason for each ID in order and show at most three unique results.
 - **C5a** If any ID (even after position three) is foreign, or an ok list is empty, pick shall reject the entire answer before printing it. When status is no_match, it shall display a fixed message without model-supplied titles.
 - **C6a** When a choice completes, the journal shall contain the query, candidate IDs, elapsed seconds, usage when available, shown IDs and rejected IDs, without credentials.
+- **C5b** If the SDK reports refusal, truncation, transport failure, validation failure or HTTP error, pick shall return the specified outcome and log one call, without leaking exception text.
+- **C7** When invoked from the command line, the program shall default to qwen3.5:4b on Ollama with reasoning disabled, read configuration from the environment and report cost in USD using configured per-million rates (unknown if absent for cloud).
+- **C8** When the memory experiment runs, it shall ask for year and runtime by title only for ten distinct films, compare both fields in code and keep each prediction in the log.
+- **C9** When using the optional offline Transformers backend, the program shall use the same SDK parse interface, constrain structured fields with model logits and report measured token counts. It shall never read query expectations or use catalog facts for the memory prompt.
+- **C10** When loading the catalog, the CLI shall read 40–60 sourced records with unique string IDs, including at least five from Kazakhstan, and keep Russian descriptions.
