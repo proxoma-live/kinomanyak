@@ -46,3 +46,11 @@ Target levels are Common and Legendary. This initial specification covers the pu
 - **C9a** When the small offline decoder receives a catalog, it shall keep the full prompt and narrow legal IDs by explicit year, maximum duration, language and genre, then lexical relevance to titles and descriptions. If no record meets hard constraints, only no_match is legal. This is a deterministic aid to local inference, independent of evaluation expectations. The standard Ollama and cloud paths shall leave the choice to the server.
 
 - **C13** When asked to audit a saved benchmark, the report shall recompute the score from recorded IDs and outcomes in suite order, flag incomplete or reordered evidence, separate memory calls and avoid new model requests or journal writes.
+
+## Rare and cloud integration
+
+- **R1** When pick uses a server supporting structured responses, it shall first call Filters with six nullable fields and catalog vocabularies. It shall send only matching records to Choice, recheck each returned ID against the original filter, and log both stages. If no records match, the choice prompt shall contain an empty catalog, and code shall never show a film.
+- **R2** When a filter request fails, pick shall report that outcome without making a choice request. A known ID outside the filter shall count as a constraint violation separately from an unknown ID.
+- **R3** When a Gemini model is selected, credentials shall be sent only to Google's OpenAI-compatible endpoint. When the bot is running, its live journal shall be kept out of the submission. When a connection cannot be established the diagnostic shall not include credentials.
+- **R4** When a benchmark is launched, it shall measure three runs per model on the same 30 cases, retain distinct steps and actual usage, separate incomplete requests, resume after interruption and report cost estimates, time, pass rates, unknown IDs and violations. When reporting five runs for one model, it shall compute the intersection of case successes.
+- **L5** When a new evidence set is incorporated, the original single-run report shall remain reproducible. A repeated or partial set shall not be counted as a complete new run.
