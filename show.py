@@ -1,6 +1,7 @@
 """Summarize the journal, keeping experiments separate."""
 import argparse
 import json
+from benchmark import estimate
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -13,8 +14,8 @@ def summarize(rows):
         counts = Counter(r["outcome"] for r in group)
         tokens = [sum(r["usage"].get(k, 0) for r in group)
                   for k in ("prompt_tokens", "completion_tokens")]
-        price = ("неизвестна" if any(r.get("usd") is None for r in group)
-                 else f"${sum(r['usd'] for r in group):.6f}")
+        charges = [estimate(r) for r in group]
+        price = "неизвестна" if None in charges else f"${sum(charges):.6f}"
         print(model, step, len(group), dict(counts),
               f"токены вход/выход={tokens[0]}/{tokens[1]} цена={price}",
               f"секунд={sum(r['seconds'] for r in group):.2f}",
@@ -35,6 +36,13 @@ def audit(rows, cases):
             print(f"№{n} {case['query']} → {row['outcome']} {row['ids']}, ожидание {case['expect']}")
         scores.append(score)
     print(f"Пройдено {sum(scores)}/{len(scores)} ({sum(scores)/len(scores):.1%})")
+    if any("experiment" in row for row in rows):
+        from evidence import verified_reports
+        from kino import ROOT, catalog
+        big = json.loads((ROOT/"films_big.json").read_text(encoding="utf-8"))
+        for name, stats in verified_reports(rows, cases, catalog(), big):
+            print(f"{name}: {stats['passed']}/{stats['n']}, "
+                  f"первый {stats['first']}/{len(cases)}, все {stats['all']}/{len(cases)}")
     return scores
 
 
@@ -50,5 +58,5 @@ if __name__ == "__main__":
         queries = Path(__file__).with_name("queries.json")
         try:
             audit(rows, json.loads(queries.read_text(encoding="utf-8")))
-        except ValueError as exc:
+        except (KeyError, ValueError, TypeError) as exc:
             parser.error(str(exc))

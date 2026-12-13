@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from check import passed
-from kino import ROOT, DEFAULT, catalog, configure, pick
+from kino import ROOT, DEFAULT, Filters, candidates, catalog, configure, cost, pick, pick_big
 
 CLOUD = "gemini-3.1-flash-lite"
 CLOUD2 = "gemini-3.5-flash-lite"
@@ -48,12 +48,57 @@ def batches(rows, cases):
         raise ValueError("Неполный запрос в журнале")
 
 
+def verify(rows, cases, films, model, runs, kind):
+    """Validate both stages and the catalog actually available for each choice."""
+    groups = list(batches(rows, cases))
+    if runs is not None and len(groups) != runs * len(cases):
+        raise ValueError("Несовпадение числа запросов")
+    expected = ["filters", "choice"] if kind == "rare" else ["choice"]
+    for i, group in enumerate(groups):
+        if [r["step"] for r in group] != expected:
+            raise ValueError("Неполные этапы запроса")
+        run, case = divmod(i, len(cases))
+        for r in group:
+            if r["model"] != model:
+                raise ValueError("Несовпадение модели")
+            if kind != "common" and (r.get("run"), r.get("case")) != (run+1, case+1):
+                raise ValueError("Неверная нумерация запроса")
+        if kind == "rare":
+            if group[0]["outcome"] != "ok" or "filters" not in group[0]:
+                raise ValueError("Не получены фильтры")
+            filters = Filters.model_validate(group[0]["filters"])
+            ids = [f["id"] for f in films if filters.accepts(f)]
+        elif kind == "top30":
+            ids = candidates(cases[case]["query"], films)
+        else:
+            ids = [f["id"] for f in films]
+        row = group[-1]
+        shown = row["ids"]
+        if row["request"]["catalog"] != ids or not set(shown).issubset(ids):
+            raise ValueError("Несовпадение каталога")
+        if len(shown) > 3 or len(shown) != len(set(shown)):
+            raise ValueError("Некорректное число фильмов или повтор")
+        if row["outcome"] not in {"ok", "no_match", "invalid", "length", "refusal", "clarify"}:
+            raise ValueError("Некорректный исход или ошибка связи")
+        if (row["outcome"] == "ok") != bool(shown):
+            raise ValueError("Несовпадение исхода и выдачи")
+    return len(groups)
+
+
+def estimate(row):
+    """Keep historical receipts immutable, including originally unknown prices."""
+    if row.get("usd") is not None:
+        return row["usd"]
+    if row["model"] in {CLOUD, CLOUD2}:
+        return cost(row["model"], row["usage"])
+    return None
+
+
 def measure(client, model, films, cases, runs, log, fn=pick, pause=0):
     log.parent.mkdir(parents=True, exist_ok=True)
     rows = read(log)
-    if any(r["model"] != model for r in rows):
-        raise ValueError("В журнале другая модель")
-    done = len(list(batches(rows, cases)))
+    kind = "top30" if fn is pick_big else "rare" if fn is pick else "full"
+    done = verify(rows, cases, films, model, None, kind)
     part = log.with_suffix(".pending")
     for i in range(done, runs * len(cases)):
         case = cases[i % len(cases)]
@@ -83,7 +128,11 @@ def measure(client, model, films, cases, runs, log, fn=pick, pause=0):
 
 
 def report(log, cases):
-    rows = read(log)
+    return statistics(read(log), cases)
+
+
+def statistics(rows, cases):
+    charges = [estimate(r) for r in rows]
     groups = list(batches(rows, cases))
     n = len(cases)
     if not groups or len(groups) % n or len({r["model"] for r in rows}) != 1:
@@ -102,7 +151,7 @@ def report(log, cases):
                 seconds=round(sum(r["seconds"] for r in rows), 2),
                 input=sum(r["usage"].get("prompt_tokens", 0) for r in rows),
                 output=sum(r["usage"].get("completion_tokens", 0) for r in rows),
-                usd=None if any(r.get("usd") is None for r in rows) else round(sum(r["usd"] for r in rows), 6),
+                usd=None if None in charges else round(sum(charges), 6),
                 outcomes=dict(Counter(g[-1]["outcome"] for g in groups)))
 
 

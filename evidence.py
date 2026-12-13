@@ -3,36 +3,41 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from benchmark import CLOUD, CLOUD2, batches, read, report
-from kino import DEFAULT, LOCAL, ROOT, Filters, candidates, catalog
+from benchmark import CLOUD, CLOUD2, estimate, read, statistics, verify
+from kino import DEFAULT, LOCAL, ROOT, catalog
 
 
 def collect(path, cases, films, model, runs, kind):
     rows = read(path)
-    groups = list(batches(rows, cases))
-    if len(groups) != runs * len(cases):
-        raise ValueError("Несовпадение числа запросов")
-    for i, group in enumerate(groups):
-        if any(row["model"] != model for row in group):
-            raise ValueError("Несовпадение модели")
-        expected = ["filters", "choice"] if kind == "rare" else ["choice"]
-        if [r["step"] for r in group] != expected:
-            raise ValueError("Неполные этапы запроса")
-        row = group[-1]
-        if row["outcome"].startswith("error_") or row["outcome"] == "no_connection":
-            raise ValueError("Ошибка подключения или API")
-        if kind == "rare":
-            filters = Filters.model_validate(group[0]["filters"])
-            ids = [f["id"] for f in films if filters.accepts(f)]
-        elif kind == "top30":
-            ids = candidates(cases[i % len(cases)]["query"], films)
-        else:
-            ids = [f["id"] for f in films]
-        if row["request"]["catalog"] != ids or not set(row["ids"]).issubset(ids):
-            raise ValueError("Несовпадение каталога")
-        if (row["outcome"] == "ok") != bool(row["ids"]):
-            raise ValueError("Несовпадение исхода и выдачи")
+    verify(rows, cases, films, model, runs, kind)
     return rows
+
+
+def experiments(small, big):
+    return {
+        "reliability": ("common", LOCAL, (5,), small),
+        "cloud": ("rare", CLOUD, (3, 5), small),
+        "cloud2": ("rare", CLOUD2, (3,), small),
+        "ollama": ("rare", DEFAULT, (3,), small),
+        "top30": ("top30", CLOUD, (1,), big),
+        "full": ("full", CLOUD, (1,), big),
+    }
+
+
+def verified_reports(rows, cases, small, big):
+    configs = experiments(small, big)
+    for name in dict.fromkeys(r["experiment"] for r in rows if "experiment" in r):
+        if name not in configs:
+            raise ValueError(f"Неизвестный эксперимент {name}")
+        mode, model, allowed, films = configs[name]
+        group = [r for r in rows if r.get("experiment") == name]
+        stats = statistics(group, cases)
+        if stats["runs"] not in allowed:
+            raise ValueError(f"Неполный эксперимент {name}")
+        verify(group, cases, films, model, stats["runs"], mode)
+        if name == "cloud" and stats["runs"] == 5:
+            yield "cloud (3x Rare)", statistics(group[:6 * len(cases)], cases)
+        yield name, stats
 
 
 def main():
@@ -49,38 +54,25 @@ def main():
              "| Режим | Модель | Прогонов | Верно | Чужие ID | Нарушения | Вход / выход | Секунды | USD¹ |",
              "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
     extra = []
-    for name, mode, model, runs, films in [
-        ("reliability","common",LOCAL,5,small), ("cloud","rare",CLOUD,5,small),
-        ("cloud2","rare",CLOUD2,3,small), ("ollama","rare",DEFAULT,3,small),
-        ("top30","top30",CLOUD,1,big), ("full","full",CLOUD,1,big)]:
+    for name, (mode, model, allowed, films) in experiments(small, big).items():
         path = folder/f"{name}.jsonl"
         if not path.exists():
             continue
-        choices_count = sum(r["step"] == "choice" for r in read(path))
-        expected_runs = 3 if name == "cloud" and choices_count == 3 * len(cases) else runs
-        if choices_count < expected_runs * len(cases):
-            print(f"{name}: прогон ещё не завершён")
+        incoming = read(path)
+        previous = [r for r in rows if r.get("experiment") == name]
+        n = sum(r["step"] == "choice" for r in incoming)
+        if n not in {count*len(cases) for count in allowed} or len(incoming) < len(previous):
+            print(f"{name}: неполный прогон, сохранены прежние данные")
             continue
-        verified = collect(path, cases, films, model, expected_runs, mode)
-        rows = [row for row in rows if row.get("experiment") != name]
-        rows.extend(dict(r, experiment=name) for r in verified)
-    for name in dict.fromkeys(row["experiment"] for row in rows if "experiment" in row):
-        group = [r for r in rows if r.get("experiment") == name]
-        folder.mkdir(exist_ok=True)
-        path = folder/"summary.jsonl"
-        if name == "cloud" and sum(r["step"] == "choice" for r in group) == 5 * len(cases):
-            rare_slice = [row for batch in list(batches(group, cases))[:3 * len(cases)] for row in batch]
-            path.write_text("".join(json.dumps(r, ensure_ascii=False)+"\n" for r in rare_slice), encoding="utf-8")
-            rare_stats = report(path, cases)
-            if rare_stats["usd"] is None:
-                rare_stats["usd"] = "неизвестна"
-            lines.append(("| cloud (3x Rare) | {model} | {runs} | {passed}/{n} | {unknown} | {violations} "
-                          "| {input} / {output} | {seconds} | {usd} |").format(**rare_stats))
-        path.write_text("".join(json.dumps(r, ensure_ascii=False)+"\n" for r in group), encoding="utf-8")
-        stats = report(path, cases)
+        verify(incoming, cases, films, model, n // len(cases), mode)
+        updated = [dict(r, experiment=name) for r in incoming]
+        if updated != previous:
+            rows = [r for r in rows if r.get("experiment") != name] + updated
+    for name, stats in verified_reports(rows, cases, small, big):
         if stats["usd"] is None:
             stats["usd"] = "неизвестна"
-        lines.append(("| " + name + " | {model} | {runs} | {passed}/{n} | {unknown} | {violations} "
+        stats["rate"] = f"{stats['passed']/stats['n']:.1%}"
+        lines.append(("| " + name + " | {model} | {runs} | {passed}/{n} ({rate}) | {unknown} | {violations} "
                       "| {input} / {output} | {seconds} | {usd} |").format(**stats))
         if stats["runs"] == 5:
             n = len(cases)
@@ -88,14 +80,18 @@ def main():
                          f"Во всех пяти — {stats['all']}/{n} ({stats['all']/n:.1%}).")
     if not any("experiment" in r for r in rows):
         raise SystemExit("Нет полных измерений для импорта.")
-    if (folder/"tokens.json").exists():
-        tokens = json.loads((folder/"tokens.json").read_text())["tokens"]
+    metadata = folder/"tokens.json"
+    if not metadata.exists():
+        metadata = ROOT/"results"/"tokens.json"
+    if metadata.exists():
+        tokens = json.loads(metadata.read_text())["tokens"]
         extra.append(f"Полный каталог по счётчику Gemini занял {tokens} токенов.")
     lines += ["", "¹ Для Gemini приведена оценка по стандартному тарифу без скидок и бесплатной квоты. "
               "Для локальной модели указана плата за API.", "", *extra, "",
               f"Общий журнал содержит {len(rows)} вызовов. Исходы {dict(Counter(r['outcome'] for r in rows))}. "
               f"Модели {dict(Counter(r['model'] for r in rows))}. "
-              f"Сумма оценок ${sum(r.get('usd') or 0 for r in rows):.4f}. "
+              f"Сумма записанных полей usd — ${sum(r.get('usd') or 0 for r in rows):.4f}. "
+              f"С учётом оценки для пропущенных цен — ${sum(estimate(r) or 0 for r in rows):.4f}. "
               f"Чужих ID {sum(len(r['rejected']) for r in rows)}."]
     tmp = journal.with_suffix(".tmp")
     tmp.write_text("".join(json.dumps(r,ensure_ascii=False)+"\n" for r in rows),encoding="utf-8")

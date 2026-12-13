@@ -9,7 +9,8 @@ from urllib.error import URLError
 from urllib.request import urlopen, Request
 import json
 
-from kino import catalog, configure, pick
+from kino import DEFAULT, catalog, configure, pick
+from retrieval import candidates as retrieve
 
 
 @dataclass
@@ -30,6 +31,11 @@ class Conversations:
             self.sessions.pop(key, None)
             return "Начнём заново. Какое кино хотите посмотреть?"
         state = self.sessions.setdefault(key, State())
+        if model == DEFAULT and normalized.rstrip("!?. ") in {
+            "кино", "хочу кино", "хочу фильм", "что посмотреть", "посоветуй фильм"
+        }:
+            state.query, state.pending = text, True
+            return "Какой жанр или сюжет вам интересен?"
         seen = re.search(r"уже (?:по)?смотрел[аи]?\s+(.+)", normalized)
         if seen:
             for film in films:
@@ -48,6 +54,12 @@ class Conversations:
         candidates = [f for f in films if f["id"] not in state.excluded]
         if not candidates:
             return "Фильмы закончились. Введите /reset, чтобы начать заново."
+        if model == DEFAULT and len(candidates) > 12:
+            ids = retrieve(query, candidates, k=12)
+            if not ids:
+                return "В каталоге нет подходящего фильма."
+            index = {film["id"]: film for film in candidates}
+            candidates = [index[i] for i in ids]
         output = io.StringIO()
         with redirect_stdout(output):
             outcome, ids = pick(client, model, query, candidates)
