@@ -34,15 +34,12 @@ def test_offline_audit(films, journal):
     import pytest
     import show
     from check import evaluate
-    from pathlib import Path
 
     cases = [{"query":"про бокс", "expect":{"must":["kz-01"]}},
              {"query":"нет такого кино", "expect":{"no_match":True}}]
     client = Fake(answer("kz-02"), answer(status="no_match"))
     scores = evaluate(client, "m", films, cases, 1)
     rows = journal()
-    if not hasattr(show, "audit"):
-        pytest.xfail("C13 is specified before implementation")
     assert show.audit(rows, cases) == scores[0] == [False, True]
     with pytest.raises(ValueError):
         show.audit(rows[:1], cases)

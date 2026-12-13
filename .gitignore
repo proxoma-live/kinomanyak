@@ -15,3 +15,6 @@ wheels/
 !.env.example
 .pytest_cache/
 .DS_Store
+
+# Local handoff separate from the source tree
+/submission/
