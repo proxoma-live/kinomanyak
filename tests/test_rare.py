@@ -1,3 +1,4 @@
+import json
 import pytest
 import kino
 from conftest import Fake, answer
@@ -59,3 +60,56 @@ def test_benchmark(films, journal, tmp_path):
     assert (stats["passed"], stats["first"], stats["all"], stats["n"]) == (3, 2, 1, 4)
     assert stats["input"] == 160
     assert "test-only" not in log.read_text()
+
+
+@pytest.mark.xfail(strict=True, reason="TDD red phase: raw JSON prompts not yet added")
+def test_json_format_instructions(films, journal):
+    client = Fake(answer("kz-04"))
+    assert kino.pick(client, "m", "кино", films) == ("ok", ["kz-04"])
+    filters_sys = client.calls[0]["messages"][0]["content"]
+    choice_sys = client.calls[1]["messages"][0]["content"]
+    for field in ("max_minutes", "year_from", "year_to", "languages", "exclude_genres", "must_genres"):
+        assert field in filters_sys
+    assert "JSON" in filters_sys and "{" in filters_sys
+    assert "JSON" in choice_sys and "markdown" in choice_sys.lower()
+
+
+@pytest.mark.xfail(strict=True, reason="TDD red phase: 5-run benchmark and evidence slice not yet added")
+def test_benchmark_five_runs_and_evidence(films, journal, tmp_path, monkeypatch):
+    import sys
+    import benchmark
+    import evidence
+
+    cases = [{"query": "комедия", "expect": {"must": ["kz-04"]}},
+             {"query": "пусто", "expect": {"no_match": True}}]
+    client = Fake(
+        answer("kz-04"), answer(status="no_match"),
+        answer("kz-04"), answer(status="no_match"),
+        answer("kz-04"), answer(status="no_match"),
+        answer("kz-04"), answer(status="no_match"),
+        answer("kz-01"), answer(status="no_match"),
+    )
+    bench_dir = tmp_path / ".bench"
+    bench_dir.mkdir()
+    (tmp_path / "queries.json").write_text(json.dumps(cases, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "films.json").write_text(json.dumps(films, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "films_big.json").write_text(json.dumps(films, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "calls.jsonl").write_text("", encoding="utf-8")
+    (tmp_path / "README.md").write_text("# Test\n", encoding="utf-8")
+
+    monkeypatch.setattr(benchmark, "ROOT", tmp_path)
+    monkeypatch.setattr(benchmark, "configure", lambda _m: (client, benchmark.CLOUD))
+    monkeypatch.setattr(benchmark, "catalog", lambda: films)
+    monkeypatch.setattr(sys, "argv", ["benchmark.py", "cloud", "--runs", "5"])
+    benchmark.main()
+
+    cloud_rows = benchmark.read(bench_dir / "cloud.jsonl")
+    assert len(cloud_rows) == 20
+    full_stats = benchmark.report(bench_dir / "cloud.jsonl", cases)
+    assert (full_stats["runs"], full_stats["first"], full_stats["all"]) == (5, 2, 1)
+
+    monkeypatch.setattr(evidence, "ROOT", tmp_path)
+    monkeypatch.setattr(evidence, "catalog", lambda: films)
+    evidence.main()
+    readme = (tmp_path / "README.md").read_text(encoding="utf-8")
+    assert "6/6" in readme and "9/10" in readme and "1/2 (50.0%)" in readme

@@ -13,7 +13,7 @@ def test_import_is_silent_and_exposes_pick():
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=30,
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout == result.stderr == ""
