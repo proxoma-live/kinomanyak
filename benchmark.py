@@ -11,6 +11,7 @@ from check import passed
 from kino import ROOT, DEFAULT, catalog, configure, pick
 
 CLOUD = "gemini-3.1-flash-lite"
+CLOUD2 = "gemini-2.5-flash-lite"
 
 
 @contextmanager
@@ -107,18 +108,18 @@ def report(log, cases):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("target", choices=["cloud", "ollama", "report"])
+    parser.add_argument("target", choices=["cloud", "cloud2", "ollama", "report"])
     parser.add_argument("--runs", type=int, default=3)
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be positive")
     cases = json.loads((ROOT / "queries.json").read_text(encoding="utf-8"))
-    models = {"cloud": CLOUD, "ollama": DEFAULT}
+    models = {"cloud": CLOUD, "cloud2": CLOUD2, "ollama": DEFAULT}
     if args.target in models:
         client, model = configure(models[args.target])
         os.environ["KINO_MODE"] = "rare"
         measure(client, model, catalog(), cases, args.runs, ROOT/".bench"/f"{args.target}.jsonl",
-                pause=10 if args.target == "cloud" else 0)
+                pause=10 if args.target in ("cloud", "cloud2") else 0)
     for name in models:
         path = ROOT/".bench"/f"{name}.jsonl"
         if path.exists():

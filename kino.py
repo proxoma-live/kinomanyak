@@ -66,10 +66,15 @@ def catalog():
 
 
 def cost(model, usage):
-    if model == "gemini-3.1-flash-lite":
+    rates = {
+        "gemini-3.1-flash-lite": (0.25, 1.50),
+        "gemini-2.5-flash-lite": (0.10, 0.40),
+    }
+    if model in rates:
         if len(usage) < 2:
             return None
-        return (usage["prompt_tokens"] * 0.25 + usage["completion_tokens"] * 1.50) / 1e6
+        inp, out = rates[model]
+        return (usage["prompt_tokens"] * inp + usage["completion_tokens"] * out) / 1e6
     if model == LOCAL or (model == DEFAULT and not os.getenv("OPENAI_BASE_URL")):
         return 0.0
     try:
@@ -130,6 +135,7 @@ SYSTEM = """Подбери от одного до трёх фильмов тол
 язык и длительность. Без совпадений верни no_match и пустой picks. Для каждого выбора
 дай одну короткую причину why на русском, без названий других фильмов.
 Если запрос совсем неясен, верни clarify, один вопрос в reason и пустой picks.
+Если <каталог> пуст ([]), верни {"status":"no_match","reason":"Подходящих фильмов нет.","picks":[]}.
 Ответь ТОЛЬКО валидным JSON-объектом без markdown-блоков и пояснений.
 Пример формата: {"status":"ok","reason":"","picks":[{"film_id":"abc","why":"Здесь важна дружба."}]}"""
 

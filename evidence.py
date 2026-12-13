@@ -3,7 +3,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from benchmark import CLOUD, batches, read, report
+from benchmark import CLOUD, CLOUD2, batches, read, report
 from kino import DEFAULT, LOCAL, ROOT, Filters, candidates, catalog
 
 
@@ -51,7 +51,8 @@ def main():
     extra = []
     for name, mode, model, runs, films in [
         ("reliability","common",LOCAL,5,small), ("cloud","rare",CLOUD,5,small),
-        ("ollama","rare",DEFAULT,3,small), ("top30","top30",CLOUD,1,big), ("full","full",CLOUD,1,big)]:
+        ("cloud2","rare",CLOUD2,3,small), ("ollama","rare",DEFAULT,3,small),
+        ("top30","top30",CLOUD,1,big), ("full","full",CLOUD,1,big)]:
         path = folder/f"{name}.jsonl"
         if not path.exists():
             continue

@@ -114,7 +114,6 @@ def test_benchmark_five_runs_and_evidence(films, journal, tmp_path, monkeypatch)
     assert "6/6" in readme and "9/10" in readme and "1/2 (50.0%)" in readme
 
 
-@pytest.mark.xfail(strict=True, reason="TDD red phase: cloud2 pricing, empty-catalog hint, and cloud2 evidence not yet added")
 def test_cloud2_pricing_empty_catalog_hint_and_evidence(films, journal, tmp_path, monkeypatch):
     import sys
     import benchmark
